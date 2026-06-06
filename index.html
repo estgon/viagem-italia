@@ -53,6 +53,42 @@
         button:active {
             background-color: #1557b0;
         }
+        .btn-secundario {
+            background-color: #34a853;
+            margin-top: 5px;
+        }
+        .btn-secundario:active {
+            background-color: #2d8c45;
+        }
+        .btn-perigo {
+            background-color: #ea4335;
+            margin-top: 5px;
+        }
+        .actions-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .actions-row button, .actions-row label {
+            flex: 1;
+            margin: 0;
+            text-align: center;
+            display: inline-block;
+        }
+        /* Esconde o input file original */
+        input[type="file"] {
+            display: none;
+        }
+        .file-upload-label {
+            background-color: #fbbc04;
+            color: #333;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
         .summary {
             margin-top: 25px;
             padding: 15px;
@@ -83,11 +119,25 @@
             margin-bottom: 10px;
             border-left: 4px solid #34a853;
             font-size: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
-        .expense-item strong {
+        .expense-info strong {
             display: block;
             font-size: 16px;
             margin-bottom: 4px;
+        }
+        .btn-excluir {
+            background-color: #ea4335;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 6px 10px;
+            font-size: 12px;
+            cursor: pointer;
+            width: auto;
+            margin-top: 0;
         }
     </style>
 </head>
@@ -98,7 +148,7 @@
     
     <div class="form-group">
         <label for="descricao">Descrição do Gasto</label>
-        <input type="text" id="descricao" placeholder="Ex: Jantar em Veneza">
+        <input type="text" id="descricao" placeholder="Ex: Jantar na Toscana">
     </div>
 
     <div class="form-group">
@@ -116,6 +166,14 @@
 
     <button onclick="adicionarDespesa()">Registrar Despesa</button>
 
+    <div class="actions-row">
+        <button class="btn-secundario" onclick="exportarCSV()">Exportar CSV</button>
+        <label class="file-upload-label">
+            Importar CSV
+            <input type="file" accept=".csv" onchange="importarCSV(event)">
+        </label>
+    </div>
+
     <div class="summary">
         <p><span>Total Lelê e Rafa:</span> <span id="totRafa">R$ 0,00</span></p>
         <p><span>Total Onete e Nery:</span> <span id="totNery">R$ 0,00</span></p>
@@ -124,17 +182,26 @@
     </div>
 
     <div class="history">
-        <h3 style="font-size: 18px; color: #555;">Histórico</h3>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="font-size: 18px; color: #555;">Histórico</h3>
+            <button class="btn-perigo" style="width: auto; padding: 6px 12px; font-size: 12px;" onclick="limparTudo()">Apagar Tudo</button>
+        </div>
         <div id="listaDespesas"></div>
     </div>
 </div>
 
 <script>
-    let despesas = [];
+    // Carrega os dados salvos no dispositivo ao abrir o app
+    let despesas = JSON.parse(localStorage.getItem('despesasViagemItalia')) || [];
 
-    // Função para formatar o valor na regra estabelecida
+    // Função para formatar o valor na regra monetária exigida
     function formatarMoeda(valor) {
         return "R$ " + valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function salvarLocalmente() {
+        localStorage.setItem('despesasViagemItalia', JSON.stringify(despesas));
+        atualizarInterface();
     }
 
     function adicionarDespesa() {
@@ -148,13 +215,95 @@
             return;
         }
 
-        despesas.push({ descricao: desc, pagador: pagador, valor: valor });
+        const dataAtual = new Date().toLocaleDateString('pt-BR');
+        despesas.push({ id: Date.now(), data: dataAtual, descricao: desc, pagador: pagador, valor: valor });
         
-        // Limpar campos
         document.getElementById('descricao').value = '';
         document.getElementById('valor').value = '';
         
-        atualizarInterface();
+        salvarLocalmente();
+    }
+
+    function removerDespesa(id) {
+        if (confirm("Tens certeza que desejas excluir este gasto?")) {
+            despesas = despesas.filter(d => d.id !== id);
+            salvarLocalmente();
+        }
+    }
+
+    function limparTudo() {
+        if (confirm("ATENÇÃO: Isto vai apagar todo o histórico do teu celular! Tens certeza?")) {
+            despesas = [];
+            salvarLocalmente();
+        }
+    }
+
+    function exportarCSV() {
+        if (despesas.length === 0) {
+            alert('Não há dados para exportar.');
+            return;
+        }
+        
+        let csvContent = "Data;Descrição;Pagador;Valor\n";
+        
+        despesas.forEach(d => {
+            // Troca ponto por vírgula no CSV para o Excel no Brasil ler os centavos corretamente
+            let valorBR = d.valor.toFixed(2).replace('.', ',');
+            csvContent += `${d.data};${d.descricao};${d.pagador};${valorBR}\n`;
+        });
+
+        const blob = new Blob(["\uFEFF" + csvContent], { type: 'text/csv;charset=utf-8;' }); // \uFEFF força o Excel a ler acentos em UTF-8
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'despesas_viagem_italia.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    function importarCSV(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const text = e.target.result;
+            const linhas = text.split('\n');
+            
+            // Pular o cabeçalho (i=1) e varrer o arquivo
+            let novasDespesas = [];
+            for (let i = 1; i < linhas.length; i++) {
+                if (linhas[i].trim() === '') continue;
+                
+                const colunas = linhas[i].split(';');
+                if (colunas.length >= 4) {
+                    // Transforma a vírgula do CSV de volta em ponto para o JavaScript calcular
+                    let valorJS = parseFloat(colunas[3].replace('.', '').replace(',', '.'));
+                    
+                    novasDespesas.push({
+                        id: Date.now() + i, // Cria um ID único
+                        data: colunas[0],
+                        descricao: colunas[1],
+                        pagador: colunas[2],
+                        valor: valorJS
+                    });
+                }
+            }
+            
+            if (novasDespesas.length > 0) {
+                // Mescla os dados antigos com os importados e remove duplicatas baseadas na descrição + valor + pagador (opcional, aqui ele apenas anexa)
+                if(confirm(`Foram encontradas ${novasDespesas.length} despesas no arquivo. Desejas adicionar à tua lista atual?`)) {
+                    despesas = despesas.concat(novasDespesas);
+                    salvarLocalmente();
+                    alert("Importação concluída com sucesso!");
+                }
+            } else {
+                alert("Nenhuma despesa válida encontrada no arquivo CSV.");
+            }
+        };
+        reader.readAsText(file);
+        // Reseta o input para permitir importar o mesmo arquivo novamente, se necessário
+        event.target.value = '';
     }
 
     function atualizarInterface() {
@@ -163,9 +312,7 @@
         const listaHtml = document.getElementById('listaDespesas');
         listaHtml.innerHTML = '';
 
-        // Calcular totais e montar histórico
-        for (let i = 0; i < despesas.length; i++) {
-            let d = despesas[i];
+        despesas.forEach(d => {
             if (d.pagador === 'Lelê e Rafa') {
                 totalRafa += d.valor;
             } else {
@@ -174,11 +321,14 @@
 
             listaHtml.innerHTML += `
                 <div class="expense-item">
-                    <strong>${d.descricao}</strong>
-                    <span>Pago por: ${d.pagador} | Valor: ${formatarMoeda(d.valor)}</span>
+                    <div class="expense-info">
+                        <strong>${d.descricao}</strong>
+                        <span>${d.data} | ${d.pagador} | ${formatarMoeda(d.valor)}</span>
+                    </div>
+                    <button class="btn-excluir" onclick="removerDespesa(${d.id})">X</button>
                 </div>
             `;
-        }
+        });
 
         const totalGeral = totalRafa + totalNery;
         const metade = totalGeral / 2;
@@ -187,7 +337,6 @@
         document.getElementById('totNery').innerText = formatarMoeda(totalNery);
         document.getElementById('totGeral').innerText = formatarMoeda(totalGeral);
 
-        // Lógica do acerto
         const statusEl = document.getElementById('statusAcerto');
         if (totalRafa > totalNery) {
             let diferenca = totalRafa - metade;
@@ -199,6 +348,9 @@
             statusEl.innerText = 'Contas perfeitamente divididas. Ninguém deve nada!';
         }
     }
+
+    // Renderiza a lista na tela logo que a página carrega
+    window.onload = atualizarInterface;
 </script>
 
 </body>
