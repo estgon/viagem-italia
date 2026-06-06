@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Despesas - Viagem Itália</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 15px;
+            background-color: #f0f2f5;
+            color: #333;
+        }
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        h2 {
+            text-align: center;
+            color: #1a73e8;
+            margin-top: 0;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+        input, select, button {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        button {
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:active {
+            background-color: #1557b0;
+        }
+        .summary {
+            margin-top: 25px;
+            padding: 15px;
+            background-color: #e8f0fe;
+            border-radius: 8px;
+            border-left: 5px solid #1a73e8;
+        }
+        .summary p {
+            margin: 8px 0;
+            font-size: 15px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .destaque {
+            font-weight: bold;
+            color: #d93025;
+            margin-top: 15px !important;
+            border-top: 1px solid #aecbfa;
+            padding-top: 10px;
+        }
+        .history {
+            margin-top: 25px;
+        }
+        .expense-item {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            border-left: 4px solid #34a853;
+            font-size: 14px;
+        }
+        .expense-item strong {
+            display: block;
+            font-size: 16px;
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Despesas da Viagem</h2>
+    
+    <div class="form-group">
+        <label for="descricao">Descrição do Gasto</label>
+        <input type="text" id="descricao" placeholder="Ex: Jantar em Veneza">
+    </div>
+
+    <div class="form-group">
+        <label for="pagador">Quem Pagou?</label>
+        <select id="pagador">
+            <option value="Lelê e Rafa">Lelê e Rafa</option>
+            <option value="Onete e Nery">Onete e Nery</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label for="valor">Valor</label>
+        <input type="number" id="valor" placeholder="Ex: 150.50" step="0.01">
+    </div>
+
+    <button onclick="adicionarDespesa()">Registrar Despesa</button>
+
+    <div class="summary">
+        <p><span>Total Lelê e Rafa:</span> <span id="totRafa">R$ 0,00</span></p>
+        <p><span>Total Onete e Nery:</span> <span id="totNery">R$ 0,00</span></p>
+        <p><span>Total Geral da Viagem:</span> <strong id="totGeral">R$ 0,00</strong></p>
+        <p class="destaque" id="statusAcerto">Tudo zerado por enquanto.</p>
+    </div>
+
+    <div class="history">
+        <h3 style="font-size: 18px; color: #555;">Histórico</h3>
+        <div id="listaDespesas"></div>
+    </div>
+</div>
+
+<script>
+    let despesas = [];
+
+    // Função para formatar o valor na regra estabelecida
+    function formatarMoeda(valor) {
+        return "R$ " + valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function adicionarDespesa() {
+        const desc = document.getElementById('descricao').value;
+        const pagador = document.getElementById('pagador').value;
+        const valInput = document.getElementById('valor').value;
+        const valor = parseFloat(valInput);
+
+        if (!desc || isNaN(valor) || valor <= 0) {
+            alert('Por favor, preenche a descrição e um valor válido.');
+            return;
+        }
+
+        despesas.push({ descricao: desc, pagador: pagador, valor: valor });
+        
+        // Limpar campos
+        document.getElementById('descricao').value = '';
+        document.getElementById('valor').value = '';
+        
+        atualizarInterface();
+    }
+
+    function atualizarInterface() {
+        let totalRafa = 0;
+        let totalNery = 0;
+        const listaHtml = document.getElementById('listaDespesas');
+        listaHtml.innerHTML = '';
+
+        // Calcular totais e montar histórico
+        for (let i = 0; i < despesas.length; i++) {
+            let d = despesas[i];
+            if (d.pagador === 'Lelê e Rafa') {
+                totalRafa += d.valor;
+            } else {
+                totalNery += d.valor;
+            }
+
+            listaHtml.innerHTML += `
+                <div class="expense-item">
+                    <strong>${d.descricao}</strong>
+                    <span>Pago por: ${d.pagador} | Valor: ${formatarMoeda(d.valor)}</span>
+                </div>
+            `;
+        }
+
+        const totalGeral = totalRafa + totalNery;
+        const metade = totalGeral / 2;
+
+        document.getElementById('totRafa').innerText = formatarMoeda(totalRafa);
+        document.getElementById('totNery').innerText = formatarMoeda(totalNery);
+        document.getElementById('totGeral').innerText = formatarMoeda(totalGeral);
+
+        // Lógica do acerto
+        const statusEl = document.getElementById('statusAcerto');
+        if (totalRafa > totalNery) {
+            let diferenca = totalRafa - metade;
+            statusEl.innerText = `Onete e Nery devem repassar ${formatarMoeda(diferenca)} para Lelê e Rafa.`;
+        } else if (totalNery > totalRafa) {
+            let diferenca = totalNery - metade;
+            statusEl.innerText = `Lelê e Rafa devem repassar ${formatarMoeda(diferenca)} para Onete e Nery.`;
+        } else {
+            statusEl.innerText = 'Contas perfeitamente divididas. Ninguém deve nada!';
+        }
+    }
+</script>
+
+</body>
+</html>
